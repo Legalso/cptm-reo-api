@@ -103,6 +103,7 @@ Prefixo: nenhum (o site concatena `baseUrl + path`). Porta local: **4000**.
 | Método | Path | Fase |
 |---|---|---|
 | POST | `/auth/refresh` · GET `/auth/me` · POST `/auth/convite/aceitar` | 1 |
+| POST | `/usuarios/{id}/redefinir-senha` (admin) · `/auth/senha/redefinir` | 1 ("esqueci minha senha" mediado pelo admin; autoatendimento por e-mail depende do provedor, A DECIDIR) |
 | GET/POST/PATCH | `/especies`, `/especies/{id}` | 1 |
 | GET/POST/PATCH | `/locais`, `/locais/{id}` | 1 |
 | GET/POST/PATCH | `/dormentes`, `/dormentes/{id}` | 1 |

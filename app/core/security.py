@@ -1,5 +1,6 @@
-"""Hash de senha (Argon2) e tokens JWT (access, refresh e convite)."""
+"""Hash de senha (Argon2) e tokens JWT (access, refresh, convite e nova senha)."""
 
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -23,6 +24,7 @@ class TokenType(StrEnum):
     ACCESS = "access"
     REFRESH = "refresh"
     INVITE = "invite"
+    PASSWORD_RESET = "password_reset"
 
 
 def hash_password(password: str) -> str:
@@ -77,6 +79,28 @@ def create_invite_token(
         "role": role.value,
         "registration": registration,
         "type": TokenType.INVITE.value,
+    }
+    return _encode(claims, timedelta(hours=hours))
+
+
+def password_fingerprint(password_hash: str | None) -> str:
+    """Impressão curta do hash atual da senha, gravada no link de nova senha.
+
+    Quando a senha muda, o hash muda (o sal é novo) e o link antigo deixa de valer:
+    é isso que torna o link de uso único sem precisar de tabela.
+    """
+    return hashlib.sha256((password_hash or "").encode()).hexdigest()[:32]
+
+
+def create_password_reset_token(
+    user_id: uuid.UUID, password_hash: str | None
+) -> tuple[str, datetime]:
+    """Link de nova senha gerado pelo admin: vale `PASSWORD_RESET_TOKEN_HOURS` e uma vez só."""
+    hours = get_settings().password_reset_token_hours
+    claims = {
+        "sub": str(user_id),
+        "pwd": password_fingerprint(password_hash),
+        "type": TokenType.PASSWORD_RESET.value,
     }
     return _encode(claims, timedelta(hours=hours))
 

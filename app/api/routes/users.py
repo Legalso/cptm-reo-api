@@ -11,7 +11,14 @@ from app.core.permissions import ADMIN_ONLY, MANAGEMENT_ROLES
 from app.models.enums import Role
 from app.models.user import User
 from app.schemas.common import Page
-from app.schemas.user import InviteCreate, InviteRead, RoleUpdate, UserCreate, UserRead
+from app.schemas.user import (
+    InviteCreate,
+    InviteRead,
+    PasswordResetLinkRead,
+    RoleUpdate,
+    UserCreate,
+    UserRead,
+)
 from app.services import users as users_service
 
 router = APIRouter(prefix="/usuarios", tags=["Usuários"])
@@ -71,3 +78,20 @@ async def change_role(
 async def create_invite(data: InviteCreate, session: SessionDep, actor: Admin) -> InviteRead:
     """O site usa o `link` devolvido para abrir o mailto. Validade: `INVITE_TOKEN_HOURS`."""
     return await users_service.create_invite(session, data, actor)
+
+
+@router.post(
+    "/{user_id}/redefinir-senha",
+    response_model=PasswordResetLinkRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Gerar link de nova senha (token + link, sem envio de e-mail)",
+    responses={**AUTH_VALIDATION, **errors(404, 409)},
+)
+async def create_password_reset_link(
+    user_id: uuid.UUID, session: SessionDep, actor: Admin
+) -> PasswordResetLinkRead:
+    """Para quem esqueceu a senha: o site abre o e-mail do admin com o `link`.
+
+    Validade: `PASSWORD_RESET_TOKEN_HOURS`; o link vale uma vez só.
+    """
+    return await users_service.create_password_reset_link(session, user_id, actor)

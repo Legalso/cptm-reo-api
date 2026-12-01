@@ -41,7 +41,7 @@ Todo erro tem o mesmo corpo:
 | 403 | `forbidden` | Papel sem permissão |
 | 404 | `not_found`, `sleeper_not_found`, `species_not_found`, `location_not_found`, `inspection_not_found` | Recurso inexistente |
 | 409 | `email_taken`, `registration_taken`, `rfid_tag_taken`, `species_code_taken`, `location_name_taken`, `last_admin` | Conflito de unicidade |
-| 409 | `sleeper_discarded`, `sleeper_quarantined`, `not_in_stock`, `already_in_yard`, `not_in_yard`, `same_location`, `invalid_status_transition`, `location_inactive`, `species_inactive` | Regra de negócio |
+| 409 | `sleeper_discarded`, `sleeper_quarantined`, `not_in_stock`, `already_in_yard`, `not_in_yard`, `same_location`, `invalid_status_transition`, `location_inactive`, `species_inactive`, `user_inactive` | Regra de negócio |
 | 422 | `validation_error`, `future_timestamp`, `invalid_period`, `period_too_long`, `location_required`, `registration_required` | Dados inválidos |
 | 501 | `not_implemented` | Fase 2 |
 
@@ -124,6 +124,7 @@ da API e tela de aceite em `#/convite/<token>`.
 |---|---|
 | Login / sessão | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
 | Aceite do convite | `POST /auth/convite/aceitar` |
+| Esqueci minha senha | `POST /usuarios/{id}/redefinir-senha` (admin gera o link) e `POST /auth/senha/redefinir` (tela `#/redefinir-senha/<token>`) |
 | Dormentes (+ detalhe) | `GET /dormentes`, `GET /dormentes/{id}`, `GET /dormentes/{id}/historico` |
 | Retiradas (RM) | `GET /estoque/movimentacoes?kind=withdrawal` (nomes resolvidos com `/locais`, `/dormentes/{id}`, `/usuarios`) |
 | Inspeções | `GET /inspecoes` |
@@ -179,6 +180,18 @@ Rotas novas úteis para o site: `/indicadores` (dashboard), `/dormentes` (+ `/ta
 3. **Lista de papéis:** trocar `["Operador", "Analista", "Admin"]` pelos 5 papéis acima.
 4. **Login:** hoje é demo (`LOGIN_DEMO`). Para ligar à API: `POST /auth/login`, guardar os tokens,
    tratar `401 invalid_credentials`.
+
+### Esqueci minha senha
+Sem provedor de e-mail, a troca é mediada pelo admin, no mesmo esquema do convite:
+1. A pessoa avisa o admin (o site mostra a orientação no login).
+2. O admin chama `POST /usuarios/{id}/redefinir-senha` → `{user_id, name, email, token, link, expires_at}`
+   e abre o e-mail dele com o `link` (`<INVITE_BASE_URL>/redefinir-senha/<token>`).
+3. A pessoa abre o link e define a senha em `POST /auth/senha/redefinir {"token", "password"}`, que já
+   devolve os tokens (entra direto).
+- O link vale `PASSWORD_RESET_TOKEN_HOURS` (24 h) e **uma vez só**: depois da troca, ou se a senha
+  mudar por outro caminho, volta `401 invalid_token`. Usuário desativado: `409 user_inactive` ao gerar
+  e `401 inactive_user` ao usar.
+- Auditoria: `password_reset_link` (quem gerou) e `password_reset` (quem trocou).
 
 ## 7. Pontos em aberto
 - **Cadastro de dormente novo offline:** o lote de sync não inclui cadastro de dormente

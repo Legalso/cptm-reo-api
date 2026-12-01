@@ -1,4 +1,4 @@
-"""Autenticação: login, refresh, usuário atual, aceite de convite e stubs de MFA."""
+"""Autenticação: login, refresh, usuário atual, convite, nova senha e stubs de MFA."""
 
 from fastapi import APIRouter, status
 
@@ -6,7 +6,7 @@ from app.api.deps import CurrentUser, SessionDep
 from app.api.responses import errors
 from app.core.errors import FeatureNotImplementedError
 from app.schemas.auth import LoginRequest, RefreshRequest, TokenResponse
-from app.schemas.user import InviteAccept, UserRead
+from app.schemas.user import InviteAccept, PasswordReset, UserRead
 from app.services import auth as auth_service
 from app.services import users as users_service
 
@@ -49,6 +49,17 @@ async def me(user: CurrentUser) -> UserRead:
 async def accept_invite(data: InviteAccept, session: SessionDep) -> TokenResponse:
     """Público por natureza: o próprio token de convite é a autorização."""
     return await users_service.accept_invite(session, data)
+
+
+@router.post(
+    "/senha/redefinir",
+    response_model=TokenResponse,
+    summary="Definir nova senha com o link gerado pelo admin",
+    responses=errors(401, 422),
+)
+async def reset_password(data: PasswordReset, session: SessionDep) -> TokenResponse:
+    """Público por natureza: o token do link é a autorização. Já devolve os tokens."""
+    return await users_service.reset_password(session, data)
 
 
 @router.post(

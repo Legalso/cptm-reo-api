@@ -65,6 +65,7 @@ O CI (`.github/workflows/ci.yml`) roda em todo PR e push na `main`:
 | `JWT_ACCESS_MINUTES` | `15` | Validade do access token |
 | `JWT_REFRESH_DAYS` | `7` | Validade do refresh token |
 | `INVITE_TOKEN_HOURS` | `72` | Validade do convite |
+| `PASSWORD_RESET_TOKEN_HOURS` | `24` | Validade do link de nova senha (uso único) |
 | `INVITE_BASE_URL` | `http://localhost:5173` | Base do link de convite (`<base>/convite/<token>`). O site usa rota por `#`: em dev `http://localhost:5173/app.html#`, em produção `https://mplihd.github.io/frontend-reo.github.io/#` |
 | `CORS_ORIGINS` | — | Origens liberadas, separadas por vírgula |
 | `SEED_ADMIN_NAME` / `_EMAIL` / `_REGISTRATION` / `_PASSWORD` | — | Admin criado pelo seed (não cria com senha `troque-isto`) |
@@ -99,11 +100,13 @@ Sem prefixo; o site concatena `baseUrl + path`. ✱ = path já usado pelo site (
 | POST | `/auth/refresh` | público | Novo par de tokens a partir do refresh |
 | GET | `/auth/me` | logado | Usuário atual |
 | POST | `/auth/convite/aceitar` | token de convite | Cria a conta e já devolve tokens |
+| POST | `/auth/senha/redefinir` | link de nova senha | Troca a senha (link de uso único) e já devolve tokens |
 | POST | `/auth/mfa` ✱ · `/auth/mfa-offline` ✱ | — | 501 `not_implemented` (fase 2) |
 | GET | `/usuarios` ✱ | supervisor, admin | Lista (filtros `role`, `active`, `q`) |
 | POST | `/usuarios` ✱ | admin | Cria usuário |
 | PATCH | `/usuarios/{id}/papel` ✱ | admin | Troca papel (não rebaixa o último admin) |
 | POST | `/usuarios/convite` ✱ | admin | Token + link de convite (sem envio de e-mail) |
+| POST | `/usuarios/{id}/redefinir-senha` | admin | Link de nova senha para quem esqueceu (sem envio de e-mail) |
 | GET · POST · PATCH | `/especies`, `/especies/{id}` | todos · especialista | Catálogo de espécies |
 | GET · POST · PATCH | `/locais`, `/locais/{id}` | todos · supervisor | Pátios e ruas |
 | GET · POST · PATCH | `/dormentes`, `/dormentes/{id}` | todos · operador+ | Dormentes (filtros `status`, `species_id`, `location_id`, `q`) |
