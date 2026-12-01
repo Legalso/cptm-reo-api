@@ -1,4 +1,4 @@
-"""Gestão de usuários, papéis e convites."""
+"""Gestão de usuários, papéis, convites e links de nova senha."""
 
 import uuid
 
@@ -12,13 +12,28 @@ from app.core.errors import (
     UnauthorizedError,
     UnprocessableError,
 )
-from app.core.security import TokenType, create_invite_token, decode_token, hash_password
+from app.core.security import (
+    TokenType,
+    create_invite_token,
+    create_password_reset_token,
+    decode_token,
+    hash_password,
+    password_fingerprint,
+)
 from app.models.enums import Role
 from app.models.user import User
 from app.repositories import users as user_repo
 from app.schemas.auth import TokenResponse
 from app.schemas.common import PageParams
-from app.schemas.user import InviteAccept, InviteCreate, InviteRead, RoleUpdate, UserCreate
+from app.schemas.user import (
+    InviteAccept,
+    InviteCreate,
+    InviteRead,
+    PasswordReset,
+    PasswordResetLinkRead,
+    RoleUpdate,
+    UserCreate,
+)
 from app.services import audit
 from app.services.auth import issue_tokens
 
@@ -177,6 +192,75 @@ async def accept_invite(session: AsyncSession, data: InviteAccept) -> TokenRespo
         role=role,
         actor_id=None,
         action="invite_accept",
+    )
+    await session.commit()
+    return issue_tokens(user)
+
+
+async def create_password_reset_link(
+    session: AsyncSession, user_id: uuid.UUID, actor: User
+) -> PasswordResetLinkRead:
+    """Admin gera o link de nova senha; o envio (mailto) fica com o site.
+
+    Não há "esqueci minha senha" por autoatendimento porque ainda não há provedor de
+    e-mail. TODO(decidir): autoatendimento por e-mail quando o provedor for escolhido.
+    """
+    user = await user_repo.get_by_id(session, user_id)
+    if user is None:
+        raise NotFoundError("Usuário não encontrado.")
+    if not user.active:
+        # Usuário desativado não entra nem com senha nova: o link seria inútil.
+        raise BusinessRuleError(
+            "Usuário desativado: reative antes de gerar o link.", code="user_inactive"
+        )
+    token, expires_at = create_password_reset_token(user.id, user.password_hash)
+    link = f"{get_settings().invite_base_url.rstrip('/')}/redefinir-senha/{token}"
+    await audit.record(
+        session,
+        actor_id=actor.id,
+        action="password_reset_link",
+        entity="user",
+        entity_id=user.id,
+        after={"email": user.email},
+    )
+    await session.commit()
+    return PasswordResetLinkRead(
+        user_id=user.id,
+        name=user.name,
+        email=user.email,
+        token=token,
+        link=link,
+        expires_at=expires_at,
+    )
+
+
+async def reset_password(session: AsyncSession, data: PasswordReset) -> TokenResponse:
+    """Troca a senha pelo link e já devolve os tokens (entra direto).
+
+    O link vale uma vez: carrega a impressão do hash da senha de quando foi gerado, e a
+    troca muda o hash. Link já usado ou de usuário desativado volta 401.
+    """
+    payload = decode_token(data.token, TokenType.PASSWORD_RESET)
+    try:
+        user_id = uuid.UUID(str(payload["sub"]))
+    except (KeyError, ValueError) as exc:
+        raise UnauthorizedError("Link de nova senha inválido.", code="invalid_token") from exc
+    user = await user_repo.get_by_id(session, user_id)
+    if user is None or not user.active:
+        raise UnauthorizedError("Usuário inexistente ou inativo.", code="inactive_user")
+    if payload.get("pwd") != password_fingerprint(user.password_hash):
+        raise UnauthorizedError(
+            "Este link já foi usado ou a senha já foi trocada.", code="invalid_token"
+        )
+    user.password_hash = hash_password(data.password)
+    await session.flush()
+    await audit.record(
+        session,
+        actor_id=user.id,
+        action="password_reset",
+        entity="user",
+        entity_id=user.id,
+        after={"email": user.email},
     )
     await session.commit()
     return issue_tokens(user)

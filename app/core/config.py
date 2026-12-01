@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     jwt_access_minutes: int = 15
     jwt_refresh_days: int = 7
     invite_token_hours: int = 72
+    # Validade do link de nova senha gerado pelo admin (`/redefinir-senha/<token>` no site).
+    password_reset_token_hours: int = 24
     # Base do link de convite; o site monta a tela em `<base>/convite/<token>`.
     invite_base_url: str = "http://localhost:5173"
 

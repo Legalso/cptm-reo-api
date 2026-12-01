@@ -154,3 +154,41 @@ class InviteAccept(BaseModel):
     registration: Registration | None = Field(
         default=None, validation_alias=AliasChoices("registration", "matricula")
     )
+
+
+class PasswordResetLinkRead(BaseModel):
+    """Link de nova senha gerado pelo admin; o site abre o e-mail do admin com ele."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "user_id": "6f1c1f2e-8f0a-4c8e-9a3f-2b7d6c1e4a10",
+                "name": "Fernanda Rocha",
+                "email": "fernanda.rocha@cptm.sp.gov.br",
+                "token": "eyJhbGciOiJIUzI1NiIs...",
+                "link": "https://mplihd.github.io/frontend-reo.github.io/#/redefinir-senha/eyJhbGciOi...",
+                "expires_at": "2026-10-22T22:00:00Z",
+            }
+        }
+    )
+
+    user_id: uuid.UUID
+    name: str
+    email: str
+    token: str
+    link: str
+    expires_at: datetime
+
+
+class PasswordReset(BaseModel):
+    """Nova senha a partir do link (o token é a autorização)."""
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {"token": "eyJhbGciOiJIUzI1NiIs...", "password": "Senha-nova-123"}
+        },
+    )
+
+    token: str = Field(min_length=10)
+    password: Password = Field(validation_alias=AliasChoices("password", "senha"))
